@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EHE Staff</title>
+<style>
+  :root{
+    --bg:#faf7f2; --card:#fff; --ink:#2f2a24; --muted:#8a8178; --line:#e8e1d7;
+    --green:#3d7a57; --greenbg:#e6f1ea; --amber:#b8871f; --amberbg:#fbf0d4; --red:#a8504f; --redbg:#f4e1df;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:22px 16px 60px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  header h1{font-family:Georgia,"Times New Roman",serif;font-weight:normal;font-size:23px;margin:0}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .pill{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .tabs{display:flex;gap:6px;margin:18px 0 14px;flex-wrap:wrap}
+  .tabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 6px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px}
+  .day-h{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:20px 2px 8px}
+  .t-time{font-size:13px;color:var(--muted)}
+  .t-name{font-size:16px;font-weight:600;margin:2px 0 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .chip{background:var(--greenbg);color:var(--green);border:1px solid var(--green);border-radius:999px;padding:4px 6px 4px 10px;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+  .chip button{border:none;background:none;color:var(--green);font-size:16px;line-height:1;cursor:pointer;padding:0 4px}
+  .warn{color:var(--amber);font-size:13px}
+  .row{display:flex;gap:8px;align-items:center}
+  select,input,textarea{font-family:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink);width:100%}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  .btn{border:none;background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .btn.red{background:var(--red)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .muted{color:var(--muted);font-size:13px}
+  .err{color:var(--red);font-size:14px;margin:8px 0}
+  .ok{color:var(--green);font-size:14px;margin:8px 0}
+  ul.gtk{margin:6px 0 0;padding-left:18px;font-size:14px}
+  .nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+  .nav h2{font-size:17px;margin:0;font-weight:600}
+  .nav button{border:1px solid var(--line);background:var(--card);border-radius:12px;width:42px;height:42px;font-size:20px;cursor:pointer;color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .dow{text-align:center;font-size:11px;color:var(--muted);padding:4px 0;text-transform:uppercase;letter-spacing:.06em}
+  .day{min-height:52px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 1px 3px;font-size:15px;cursor:pointer;user-select:none;font-family:inherit}
+  .day.empty{background:none;border:none;cursor:default}
+  .day.past{opacity:.35;cursor:default}
+  .day.av{background:var(--greenbg);border-color:var(--green);color:var(--green);font-weight:600}
+  .day.pt{background:var(--amberbg);border-color:var(--amber);color:#8a6418;font-weight:600}
+  .day.no{background:var(--redbg);border-color:var(--red);color:var(--red);font-weight:600}
+  .day.sel{box-shadow:0 0 0 3px rgba(47,42,36,.45)}
+  .day small{font-size:9px;line-height:1.15;margin-top:2px;text-align:center;font-weight:600;overflow:hidden;max-width:100%;word-break:break-word}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:10px 2px 0;flex-wrap:wrap}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:30%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 6px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 4px 20px rgba(0,0,0,.06)}
+  .hide{display:none!important}
+  .center{text-align:center;margin-top:60px}
+  .staff-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .tag{font-size:11px;border-radius:999px;padding:2px 8px;background:var(--redbg);color:var(--red);margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1 id="title">EHE Staff</h1><p id="sub">Enchanted Hills Estate</p></div>
+    <button class="pill hide" id="signout">Sign out</button>
+  </header>
+
+  <div id="lock" class="center hide">
+    <p class="muted">Admin passcode</p>
+    <div class="row" style="max-width:280px;margin:0 auto">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password">
+      <button class="btn" id="pinGo">Open</button>
+    </div>
+    <div class="err" id="pinErr"></div>
+  </div>
+
+  <div id="loading" class="center muted">Loading…</div>
+  <div id="fatal" class="center err hide"></div>
+
+  <div id="app" class="hide">
+    <div class="tabs" id="tabs"></div>
+    <div id="msg"></div>
+    <section id="v-tours" class="hide"></section>
+    <section id="v-avail" class="hide"></section>
+    <section id="v-staff" class="hide"></section>
+    <section id="v-mytours" class="hide"></section>
+  </div>
+</div>
+
+<script>
+var MOCK = /*__MOCK__*/null;
+// Hosted build: the Apps Script /exec URL, called as a JSON API with no Google cookies.
+var API = "https://script.google.com/macros/s/AKfycbz_Bi7D4CvhYQ4txKe8SI2l5JkmjEZR-NknS3qPzuaY8y2Tl0yB1eYj4ZHSvHbe497n/exec";
+
+function apiCall(fn, args, ok, fail) {
+  var x = new XMLHttpRequest();
+  x.open('POST', API);
+  x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+  x.timeout = 60000;
+  x.onload = function () {
+    var r = null;
+    try { r = JSON.parse(x.responseText); } catch (e) {}
+    if (r && r.ok) ok(r.data); else fail((r && r.error) || 'Could not reach the staff sheet. Try again.');
+  };
+  x.onerror = x.ontimeout = function () { fail('No connection. Check your signal and try again.'); };
+  x.send(JSON.stringify({ fn: fn, args: args }));
+}
+function call(fn, args, ok, fail) {
+  if (API) apiCall(fn, args, ok, fail);
+  else if (typeof google !== 'undefined' && google.script && google.script.run) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { fail((e && e.message) || String(e)); });
+    r[fn].apply(r, args);
+  } else if (MOCK) setTimeout(function () { try { ok(MOCK[fn].apply(MOCK, args)); } catch (e) { fail(e.message); } }, 200);
+  else fail('Not connected.');
+}
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function show(id, on) { $(id).classList.toggle('hide', !on); }
+
+var MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var DOWL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function todayKey() { return keyOf(new Date()); }
+function hm(t) { // '13:30' -> '1:30 PM'
+  if (!t) return '';
+  var h = +t.slice(0, 2), m = t.slice(3, 5);
+  return ((h + 11) % 12 + 1) + ':' + m + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+function dayTitle(k) { var d = parseKey(k); return DOWL[d.getDay()] + ', ' + MON[d.getMonth()] + ' ' + d.getDate(); }
+function tourTime(t) { return hm(t.start.slice(11, 16)) + ' to ' + hm(t.end.slice(11, 16)); }
+
+// ---- state ----
+var S = { mode: null, pin: null, key: null, data: null, tab: null, month: null, sel: {}, availFor: '', onlyOpen: false };
+
+function msg(text, kind) {
+  $('msg').innerHTML = text ? '<div class="' + (kind || 'ok') + '">' + esc(text) + '</div>' : '';
+  if (text && kind !== 'err') setTimeout(function () { if ($('msg').textContent === text) $('msg').innerHTML = ''; }, 4000);
+}
+
+function boot() {
+  // #admin opens the admin view even on a phone that has an employee link saved.
+  if (/^#admin/.test(location.hash)) { lsSet('eheStaffKey', null); history.replaceState(null, '', location.pathname + location.search); }
+  var m = location.hash.match(/[#&]k=([A-Za-z0-9-]+)/);
+  if (m) { lsSet('eheStaffKey', m[1]); history.replaceState(null, '', location.pathname + location.search); }
+  var key = (m && m[1]) || lsGet('eheStaffKey');
+  if (key) { S.mode = 'staff'; S.key = key; loadMe(); return; }
+  S.mode = 'admin';
+  var pin = lsGet('eheStaffPin');
+  if (pin) { S.pin = pin; loadAdmin(); } else lockScreen();
+}
+
+function lockScreen(err) {
+  show('loading', false); show('app', false); show('lock', true); show('signout', false);
+  $('pinErr').textContent = err || '';
+  setTimeout(function () { $('pin').focus(); }, 50);
+}
+$('pinGo').onclick = function () { S.pin = $('pin').value.trim(); $('pinErr').textContent = ''; loadAdmin(true); };
+$('pin').onkeydown = function (e) { if (e.key === 'Enter') $('pinGo').onclick(); };
+$('signout').onclick = function () { lsSet('eheStaffPin', null); lsSet('eheStaffKey', null); location.reload(); };
+
+function loadAdmin(fromLock) {
+  if (!fromLock) show('loading', true);
+  call('staffAdminData', [S.pin], function (d) {
+    lsSet('eheStaffPin', S.pin);
+    S.data = d; show('lock', false); show('loading', false); show('app', true); show('signout', true);
+    $('title').textContent = 'EHE Staff'; $('sub').textContent = 'Tours, availability and staff';
+    setTabs([['tours', 'Tours'], ['avail', 'Availability'], ['staff', 'Staff']]);
+  }, function (e) { lsSet('eheStaffPin', null); lockScreen(e); });
+}
+
+function loadMe() {
+  call('staffMe', [S.key], function (d) {
+    S.data = d; show('loading', false); show('app', true); show('signout', true);
+    $('title').textContent = 'Hi ' + d.me.name.split(' ')[0] + '!'; $('sub').textContent = 'Enchanted Hills Estate';
+    S.availFor = 'me';
+    setTabs([['mytours', 'My tours'], ['avail', 'My availability']]);
+  }, function (e) { show('loading', false); show('fatal', true); show('signout', true); $('fatal').textContent = e; });
+}
+
+function setTabs(list) {
+  $('tabs').innerHTML = list.map(function (t) { return '<button data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+  Array.prototype.forEach.call($('tabs').children, function (b) { b.onclick = function () { openTab(b.getAttribute('data-t')); }; });
+  openTab(S.tab && list.some(function (t) { return t[0] === S.tab; }) ? S.tab : list[0][0]);
+}
+function openTab(t) {
+  S.tab = t;
+  Array.prototype.forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); });
+  ['tours', 'avail', 'staff', 'mytours'].forEach(function (x) { show('v-' + x, x === t); });
+  render();
+}
+function render() {
+  if (S.tab === 'tours') renderTours();
+  if (S.tab === 'avail') renderAvail();
+  if (S.tab === 'staff') renderStaff();
+  if (S.tab === 'mytours') renderMyTours();
+}
+function busy(el, on) { if (el) el.disabled = on; }
+
+// ---- admin: tours ----
+function staffById(id) { return S.data.staff.filter(function (s) { return s.id === id; })[0]; }
+function fitOf(staffId, t) {
+  var a = (S.data.availability[staffId] || {})[t.start.slice(0, 10)];
+  if (!a) return 'unknown';
+  if (a.status === 'Unavailable') return 'no';
+  if (!a.from) return 'yes';
+  return a.from <= t.start.slice(11, 16) && a.to >= t.end.slice(11, 16) ? 'yes' : 'partial';
+}
+var FIT = { yes: '✓ available', partial: '◐ partly available', unknown: '? no availability entered', no: '✗ not available' };
+var FIT_ORDER = { yes: 0, partial: 1, unknown: 2, no: 3 };
+
+function renderTours() {
+  var d = S.data, el = $('v-tours');
+  var tours = d.tours.filter(function (t) { return !S.onlyOpen || !t.assigned.length; });
+  var html = '<div class="row" style="justify-content:space-between;margin-bottom:4px"><span class="muted">Next 60 days · ' +
+    d.tours.filter(function (t) { return !t.assigned.length; }).length + ' unassigned</span>' +
+    '<button class="pill" id="onlyOpen">' + (S.onlyOpen ? 'Show all' : 'Unassigned only') + '</button></div>';
+  if (!d.staff.some(function (s) { return s.active; })) html += '<div class="card muted">Add your staff on the Staff tab first.</div>';
+  var lastDay = '';
+  tours.forEach(function (t) {
+    var day = t.start.slice(0, 10);
+    if (day !== lastDay) { html += '<div class="day-h">' + esc(dayTitle(day)) + '</div>'; lastDay = day; }
+    var chips = t.assigned.map(function (id) {
+      var s = staffById(id) || { name: id };
+      var f = fitOf(id, t);
+      return '<span class="chip">' + esc(s.name) + (f === 'no' || f === 'partial' ? ' ⚠' : '') +
+        '<button title="Unassign" data-un="' + esc(t.id) + '|' + esc(id) + '">×</button></span>';
+    }).join('');
+    var opts = d.staff.filter(function (s) { return s.active && t.assigned.indexOf(s.id) === -1; })
+      .map(function (s) { return { s: s, f: fitOf(s.id, t) }; })
+      .sort(function (a, b) { return FIT_ORDER[a.f] - FIT_ORDER[b.f] || (a.s.name < b.s.name ? -1 : 1); })
+      .map(function (o) { return '<option value="' + esc(o.s.id) + '">' + esc(o.s.name) + '  ' + FIT[o.f] + '</option>'; }).join('');
+    html += '<div class="card"><div class="t-time">' + esc(tourTime(t)) + '</div><div class="t-name">' + esc(t.couple) + '</div>' +
+      (chips ? '<div class="chips">' + chips + '</div>' : '<div class="warn">Not assigned yet</div>') +
+      (opts ? '<div class="row" style="margin-top:8px"><select data-sel="' + esc(t.id) + '"><option value="">Assign someone…</option>' + opts +
+        '</select><button class="btn" data-as="' + esc(t.id) + '">Assign</button></div>' : '') + '</div>';
+  });
+  if (!tours.length) html += '<div class="card muted">' + (S.onlyOpen ? 'Every tour has someone assigned.' : 'No tours on the calendar in the next 60 days.') + '</div>';
+  el.innerHTML = html;
+  $('onlyOpen').onclick = function () { S.onlyOpen = !S.onlyOpen; renderTours(); };
+  Array.prototype.forEach.call(el.querySelectorAll('[data-as]'), function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-as'), sel = el.querySelector('[data-sel="' + id + '"]');
+      if (!sel.value) { msg('Pick someone first.', 'err'); return; }
+      var s = staffById(sel.value), t = d.tours.filter(function (x) { return x.id === id; })[0], f = fitOf(s.id, t);
+      var warn = f === 'no' ? '\n\nHeads-up: ' + s.name + ' marked this day as not available.' : f === 'partial' ? '\n\nHeads-up: their availability doesn\'t cover this whole tour.' : '';
+      if (!confirm('Assign ' + s.name + ' to ' + t.couple + ' (' + dayTitle(t.start.slice(0, 10)) + ', ' + hm(t.start.slice(11, 16)) + ')?\n\nThis emails ' + s.name + ' and adds the tour to their calendar. The couple isn\'t notified.' + warn)) return;
+      busy(b, true);
+      call('staffAdminAssign', [S.pin, { eventId: id, staffId: s.id }], function (nd) { S.data = nd; msg(s.name + ' is assigned and has been emailed.'); renderTours(); },
+        function (e) { busy(b, false); msg(e, 'err'); });
+    };
+  });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-un]'), function (b) {
+    b.onclick = function () {
+      var p = b.getAttribute('data-un').split('|'), s = staffById(p[1]) || { name: 'them' };
+      if (!confirm('Take ' + s.name + ' off this tour? They\'ll get a short email and it leaves their calendar.')) return;
+      busy(b, true);
+      call('staffAdminUnassign', [S.pin, { eventId: p[0], staffId: p[1] }], function (nd) { S.data = nd; msg(s.name + ' was taken off the tour.'); renderTours(); },
+        function (e) { busy(b, false); msg(e, 'err'); });
+    };
+  });
+}
+
+// ---- availability (admin: anyone; staff: their own) ----
+function availOf(id) { return S.mode === 'staff' ? (S.data.availability || {}) : ((S.data.availability || {})[id] || {}); }
+function tourCountByDay() {
+  var out = {};
+  (S.mode === 'staff' ? S.data.tours : S.data.tours).forEach(function (t) { var k = t.start.slice(0, 10); out[k] = (out[k] || 0) + 1; });
+  return out;
+}
+
+function renderAvail() {
+  var el = $('v-avail'), now = new Date();
+  if (!S.month) S.month = new Date(now.getFullYear(), now.getMonth(), 1);
+  var isAdmin = S.mode === 'admin';
+  var who = isAdmin ? S.availFor : 'me';
+  var html = '';
+  if (isAdmin) {
+    html += '<label>Whose availability?</label><select id="availFor"><option value="">Everyone (overview)</option>' +
+      S.data.staff.filter(function (s) { return s.active; }).map(function (s) {
+        return '<option value="' + esc(s.id) + '"' + (s.id === who ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
+  } else {
+    html += '<p class="muted" style="margin:0 0 6px">Tap the days you can work (tap several), then choose your hours below.</p>';
+  }
+  var y = S.month.getFullYear(), mo = S.month.getMonth();
+  html += '<div class="nav" style="margin-top:14px"><button id="mPrev">‹</button><h2>' + MON[mo] + ' ' + y + '</h2><button id="mNext">›</button></div>';
+  html += '<div class="grid">' + DOW.map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+  var first = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate(), tk = todayKey();
+  var counts = tourCountByDay();
+  for (var i = 0; i < first; i++) html += '<div class="day empty"></div>';
+  for (var dd = 1; dd <= days; dd++) {
+    var k = keyOf(new Date(y, mo, dd)), cls = 'day', small = '';
+    if (k < tk) cls += ' past';
+    if (who === '') { // overview: initials of who's available
+      var names = S.data.staff.filter(function (s) { if (!s.active) return false; var a = (S.data.availability[s.id] || {})[k]; return a && a.status === 'Available'; })
+        .map(function (s) { return s.name.split(' ')[0].slice(0, 6); });
+      if (names.length) { cls += ' av'; small = names.join(' '); }
+      if (counts[k]) small = counts[k] + (counts[k] === 1 ? ' tour' : ' tours') + (small ? '<br>' + esc(small) : '');
+      else small = esc(small);
+    } else {
+      var a = availOf(who)[k];
+      if (a) { cls += a.status === 'Unavailable' ? ' no' : (a.from ? ' pt' : ' av'); small = a.status === 'Unavailable' ? 'off' : (a.from ? hm(a.from).replace(':00', '').replace(' ', '') + '–' + hm(a.to).replace(':00', '').replace(' ', '') : 'all day'); }
+      if (S.sel[k]) cls += ' sel';
+    }
+    html += '<button class="' + cls + '" data-k="' + k + '">' + dd + (small ? '<small>' + small + '</small>' : '') + '</button>';
+  }
+  html += '</div>';
+  html += who === ''
+    ? '<div class="legend"><span><i class="sw" style="background:var(--greenbg);border-color:var(--green)"></i>Someone available (first names shown)</span></div>' +
+      '<p class="muted">Pick a person above to fill in or change their days.</p>'
+    : '<div class="legend"><span><i class="sw" style="background:var(--greenbg);border-color:var(--green)"></i>All day</span>' +
+      '<span><i class="sw" style="background:var(--amberbg);border-color:var(--amber)"></i>Some hours</span>' +
+      '<span><i class="sw" style="background:var(--redbg);border-color:var(--red)"></i>Not available</span></div>';
+  var nSel = Object.keys(S.sel).length;
+  if (who !== '' && nSel) {
+    html += '<div class="panel"><div class="row" style="justify-content:space-between"><b>' + nSel + (nSel === 1 ? ' day' : ' days') + ' selected</b>' +
+      '<button class="pill" id="selNone">Clear selection</button></div>' +
+      '<div class="seg" id="aStatus" style="margin-top:10px"><button data-v="all" class="on">All day</button><button data-v="hours">Some hours</button><button data-v="off">Not available</button></div>' +
+      '<div id="aHours" class="row hide"><div style="flex:1"><label>From</label><input type="time" id="aFrom" value="09:00"></div><div style="flex:1"><label>To</label><input type="time" id="aTo" value="17:00"></div></div>' +
+      '<label>Repeat the same weekday for</label><select id="aRepeat"><option value="0">Just these days</option><option value="3">The next 4 weeks</option><option value="7">The next 8 weeks</option><option value="12">The next 13 weeks</option><option value="25">The next 6 months</option><option value="51">The next year</option></select>' +
+      '<label>Note (optional)</label><input id="aNote" maxlength="120" placeholder="e.g. need to leave by 4">' +
+      '<div class="row" style="margin-top:12px"><button class="btn" id="aSave" style="flex:1">Save</button><button class="btn ghost" id="aClear">Remove</button></div></div>';
+  }
+  el.innerHTML = html;
+
+  if (isAdmin) $('availFor').onchange = function () { S.availFor = this.value; S.sel = {}; renderAvail(); };
+  $('mPrev').onclick = function () { S.month = new Date(y, mo - 1, 1); renderAvail(); };
+  $('mNext').onclick = function () { S.month = new Date(y, mo + 1, 1); renderAvail(); };
+  Array.prototype.forEach.call(el.querySelectorAll('.day[data-k]'), function (b) {
+    b.onclick = function () {
+      var k = b.getAttribute('data-k');
+      if (k < tk) return;
+      if (who === '') { showDayOverview(k); return; }
+      if (S.sel[k]) delete S.sel[k]; else S.sel[k] = true;
+      renderAvail();
+    };
+  });
+  if (who === '' || !nSel) return;
+  var mode = 'all';
+  Array.prototype.forEach.call($('aStatus').children, function (b) {
+    b.onclick = function () { mode = b.getAttribute('data-v'); Array.prototype.forEach.call($('aStatus').children, function (x) { x.classList.toggle('on', x === b); }); show('aHours', mode === 'hours'); };
+  });
+  $('selNone').onclick = function () { S.sel = {}; renderAvail(); };
+  function dates() {
+    var rep = +$('aRepeat').value, out = {};
+    Object.keys(S.sel).forEach(function (k) { for (var w = 0; w <= rep; w++) { var d = parseKey(k); d.setDate(d.getDate() + 7 * w); out[keyOf(d)] = true; } });
+    return Object.keys(out).sort();
+  }
+  function save(req, btn, done) {
+    busy(btn, true);
+    var fn = isAdmin ? 'staffAdminSetAvailability' : 'staffSetMyAvailability';
+    var args = isAdmin ? [S.pin, req] : [S.key, req];
+    call(fn, args, function (nd) {
+      if (isAdmin) S.data = nd; else S.data = nd;
+      S.sel = {}; msg(done); renderAvail();
+    }, function (e) { busy(btn, false); msg(e, 'err'); });
+  }
+  $('aSave').onclick = function () {
+    var req = { staffId: who, dates: dates(), note: $('aNote').value };
+    if (mode === 'off') req.status = 'Unavailable';
+    else { req.status = 'Available'; if (mode === 'hours') { req.from = $('aFrom').value; req.to = $('aTo').value; } }
+    save(req, this, 'Saved ' + req.dates.length + (req.dates.length === 1 ? ' day.' : ' days.'));
+  };
+  $('aClear').onclick = function () {
+    var ds = dates();
+    if (!confirm('Remove what\'s entered for ' + ds.length + (ds.length === 1 ? ' day?' : ' days?'))) return;
+    save({ staffId: who, dates: ds, status: 'Clear' }, this, 'Removed.');
+  };
+}
+
+function showDayOverview(k) {
+  var lines = S.data.staff.filter(function (s) { return s.active; }).map(function (s) {
+    var a = (S.data.availability[s.id] || {})[k];
+    var txt = !a ? 'nothing entered' : a.status === 'Unavailable' ? 'not available' : (a.from ? hm(a.from) + ' to ' + hm(a.to) : 'all day');
+    return s.name + ': ' + txt + (a && a.note ? ' (' + a.note + ')' : '');
+  });
+  var tours = S.data.tours.filter(function (t) { return t.start.slice(0, 10) === k; }).map(function (t) {
+    return hm(t.start.slice(11, 16)) + ' ' + t.couple + (t.assigned.length ? ' → ' + t.assigned.map(function (id) { return (staffById(id) || {}).name; }).join(', ') : ' (unassigned)');
+  });
+  alert(dayTitle(k) + '\n\n' + (lines.join('\n') || 'No staff yet.') + (tours.length ? '\n\nTours:\n' + tours.join('\n') : ''));
+}
+
+// ---- admin: staff ----
+function renderStaff() {
+  var el = $('v-staff'), d = S.data;
+  var html = d.staff.map(function (s) {
+    return '<div class="card"><div class="staff-row"><div><div class="t-name" style="margin:0">' + esc(s.name) + (s.active ? '' : '<span class="tag">inactive</span>') + '</div>' +
+      '<div class="muted">' + esc(s.email) + (s.phone ? ' · ' + esc(s.phone) : '') + '</div></div>' +
+      '<button class="pill" data-edit="' + esc(s.id) + '">Edit</button></div>' +
+      (s.active ? '<div class="row" style="margin-top:10px"><button class="btn ghost" data-copy="' + esc(s.id) + '" style="flex:1">Copy their personal link</button></div>' : '') +
+      '<div id="edit-' + esc(s.id) + '"></div></div>';
+  }).join('');
+  html += '<div class="card"><b>Add an employee</b>' + staffForm('new', {}) + '</div>' +
+    '<p class="muted">Each person gets a personal link to see their tours and fill in their availability. Send it to them by text. ' +
+    'It only shows their own schedule.</p>';
+  el.innerHTML = html;
+  wireStaffForm('new', null);
+  Array.prototype.forEach.call(el.querySelectorAll('[data-edit]'), function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-edit'), s = staffById(id), box = $('edit-' + id);
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      box.innerHTML = staffForm(id, s) + '<div class="row" style="margin-top:8px"><button class="btn ghost" id="nl-' + id + '" style="flex:1">Make a new link (old one stops working)</button></div>';
+      wireStaffForm(id, s);
+      $('nl-' + id).onclick = function () {
+        if (!confirm('Make a new personal link for ' + s.name + '? Their current link will stop working.')) return;
+        call('staffAdminNewLink', [S.pin, id], function (nd) { S.data = nd; msg('New link made. Copy it and send it to ' + s.name + '.'); renderStaff(); }, function (e) { msg(e, 'err'); });
+      };
+    };
+  });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-copy]'), function (b) {
+    b.onclick = function () {
+      var s = staffById(b.getAttribute('data-copy')), link = d.linkBase + '#k=' + s.key;
+      var done = function () { msg('Link copied. Text it to ' + s.name + '.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { prompt('Copy this link:', link); });
+      else prompt('Copy this link:', link);
+    };
+  });
+}
+function staffForm(id, s) {
+  return '<label>Name</label><input id="sn-' + id + '" value="' + esc(s.name || '') + '" autocomplete="off" autocorrect="off" spellcheck="false">' +
+    '<label>Email (their personal one, for calendar invites and reminders)</label><input id="se-' + id + '" type="email" value="' + esc(s.email || '') + '" autocomplete="off">' +
+    '<label>Phone (optional)</label><input id="sp-' + id + '" type="tel" value="' + esc(s.phone || '') + '" autocomplete="off">' +
+    (s.id ? '<label><input type="checkbox" id="sa-' + id + '" style="width:auto"' + (s.active ? ' checked' : '') + '> Active</label>' : '') +
+    '<button class="btn" id="ss-' + id + '" style="margin-top:12px;width:100%">' + (s.id ? 'Save changes' : 'Add employee') + '</button>';
+}
+function wireStaffForm(id, s) {
+  $('ss-' + id).onclick = function () {
+    var b = this, req = { id: s ? s.id : '', name: $('sn-' + id).value, email: $('se-' + id).value, phone: $('sp-' + id).value };
+    if (s) req.active = $('sa-' + id).checked;
+    busy(b, true);
+    call('staffAdminSaveStaff', [S.pin, req], function (nd) { S.data = nd; msg(s ? 'Saved.' : req.name + ' was added. Copy their personal link and text it to them.'); renderStaff(); },
+      function (e) { busy(b, false); msg(e, 'err'); });
+  };
+}
+
+// ---- staff: my tours ----
+function renderMyTours() {
+  var d = S.data, el = $('v-mytours');
+  if (!d.tours.length) { el.innerHTML = '<div class="card muted">No tours assigned to you right now. When Peter assigns one, you\'ll get an email and it shows up here and on your Google Calendar.</div>'; return; }
+  var html = '', last = '';
+  d.tours.forEach(function (t) {
+    var day = t.start.slice(0, 10);
+    if (day !== last) { html += '<div class="day-h">' + esc(dayTitle(day)) + '</div>'; last = day; }
+    html += '<div class="card"><div class="t-time">' + esc(tourTime(t)) + '</div><div class="t-name">' + esc(t.couple) + '</div>' +
+      '<div class="muted">' + esc([t.emails.join(', '), t.phone].filter(Boolean).join(' · ')) + '</div>' +
+      (t.goodToKnow.length ? '<ul class="gtk">' + t.goodToKnow.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  });
+  html += '<p class="muted">Please arrive 15 to 30 minutes before your first tour. To contact a couple or fill in tour notes, use the <a href="' + esc(d.guideAppUrl) + '">tour app</a>.</p>';
+  el.innerHTML = html;
+}
+
+if (MOCK && MOCK.boot) MOCK.boot();
+boot();
+</script>
+</body>
+</html>
