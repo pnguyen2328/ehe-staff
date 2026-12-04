@@ -55,6 +55,9 @@
   .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:10px 2px 0;flex-wrap:wrap}
   .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid}
   .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .who{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .who .pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .forwho{background:var(--amberbg);border:1px solid var(--amber);border-radius:10px;padding:8px 10px;margin-top:10px;font-size:13px}
   .seg button{flex:1;min-width:30%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 6px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
   .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 4px 20px rgba(0,0,0,.06)}
@@ -82,7 +85,7 @@
   <div id="lock" class="center hide">
     <p class="muted">Admin passcode</p>
     <div class="row" style="max-width:280px;margin:0 auto">
-      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password">
+      <input id="pin" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
       <button class="btn" id="pinGo">Open</button>
     </div>
     <div class="err" id="pinErr"></div>
@@ -324,9 +327,13 @@ function renderAvail() {
   var who = isAdmin ? S.availFor : 'me';
   var html = '';
   if (isAdmin) {
-    html += '<label>Whose availability?</label><select id="availFor"><option value="">Everyone (overview)</option>' +
-      S.data.staff.filter(function (s) { return s.active; }).map(function (s) {
-        return '<option value="' + esc(s.id) + '"' + (s.id === who ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
+    var act = S.data.staff.filter(function (s) { return s.active; });
+    if (act.length && who && !act.some(function (s) { return s.id === who; })) who = S.availFor = '';
+    html += '<label style="margin-top:0">Fill in availability for</label><div class="who" id="availFor">' +
+      '<button class="pill' + (who === '' ? ' on' : '') + '" data-id="">Everyone (overview)</button>' +
+      act.map(function (s) { return '<button class="pill' + (s.id === who ? ' on' : '') + '" data-id="' + esc(s.id) + '">' + esc(s.name) + '</button>'; }).join('') + '</div>';
+    if (!act.length) html += '<p class="muted">Add your staff on the Staff tab first.</p>';
+    if (who) html += '<div class="forwho">You’re filling in <b>' + esc((staffById(who) || {}).name || '') + '</b>’s availability (for when they text it to you). Tap their days, then choose the hours below.</div>';
   } else {
     html += '<p class="muted" style="margin:0 0 6px">Tap the days you can work (tap several), then choose your hours below.</p>';
   }
@@ -355,7 +362,7 @@ function renderAvail() {
   html += '</div>';
   html += who === ''
     ? '<div class="legend"><span><i class="sw" style="background:var(--greenbg);border-color:var(--green)"></i>Someone available (first names shown)</span></div>' +
-      '<p class="muted">Pick a person above to fill in or change their days.</p>'
+      '<p class="muted">Tap a name above to fill in or change that person’s days. Tap a day here to see who’s free.</p>'
     : '<div class="legend"><span><i class="sw" style="background:var(--greenbg);border-color:var(--green)"></i>All day</span>' +
       '<span><i class="sw" style="background:var(--amberbg);border-color:var(--amber)"></i>Some hours</span>' +
       '<span><i class="sw" style="background:var(--redbg);border-color:var(--red)"></i>Not available</span></div>';
@@ -371,7 +378,9 @@ function renderAvail() {
   }
   el.innerHTML = html;
 
-  if (isAdmin) $('availFor').onchange = function () { S.availFor = this.value; S.sel = {}; renderAvail(); };
+  if (isAdmin) Array.prototype.forEach.call($('availFor').children, function (b) {
+    b.onclick = function () { S.availFor = b.getAttribute('data-id'); S.sel = {}; renderAvail(); };
+  });
   $('mPrev').onclick = function () { S.month = new Date(y, mo - 1, 1); renderAvail(); };
   $('mNext').onclick = function () { S.month = new Date(y, mo + 1, 1); renderAvail(); };
   Array.prototype.forEach.call(el.querySelectorAll('.day[data-k]'), function (b) {
@@ -400,7 +409,7 @@ function renderAvail() {
     var args = isAdmin ? [S.pin, req] : [S.key, req];
     call(fn, args, function (nd) {
       if (isAdmin) S.data = nd; else S.data = nd;
-      S.sel = {}; msg(done); renderAvail();
+      S.sel = {}; msg(isAdmin ? done.replace('.', ' for ' + ((staffById(who) || {}).name || '') + '.') : done); renderAvail();
     }, function (e) { busy(btn, false); if (/^SIGNED_OUT/.test(e)) { lsSet('eheStaffSession', null); signInScreen(); } else msg(e, 'err'); });
   }
   $('aSave').onclick = function () {
