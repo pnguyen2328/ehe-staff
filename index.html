@@ -95,6 +95,7 @@
   <div id="fatal" class="center err hide"></div>
 
   <div id="app" class="hide">
+    <div id="viewas" class="forwho hide" style="margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px"></div>
     <div class="tabs" id="tabs"></div>
     <div id="msg"></div>
     <section id="v-tours" class="hide"></section>
@@ -313,7 +314,7 @@ function renderTours() {
 }
 
 // ---- availability (admin: anyone; staff: their own) ----
-function availOf(id) { return S.mode === 'staff' ? (S.data.availability || {}) : ((S.data.availability || {})[id] || {}); }
+function availOf(id) { return S.mode !== 'admin' ? (S.data.availability || {}) : ((S.data.availability || {})[id] || {}); }
 function tourCountByDay() {
   var out = {};
   (S.mode === 'staff' ? S.data.tours : S.data.tours).forEach(function (t) { var k = t.start.slice(0, 10); out[k] = (out[k] || 0) + 1; });
@@ -386,7 +387,7 @@ function renderAvail() {
   Array.prototype.forEach.call(el.querySelectorAll('.day[data-k]'), function (b) {
     b.onclick = function () {
       var k = b.getAttribute('data-k');
-      if (k < tk) return;
+      if (k < tk || S.mode === 'viewas') return;
       if (who === '') { showDayOverview(k); return; }
       if (S.sel[k]) delete S.sel[k]; else S.sel[k] = true;
       renderAvail();
@@ -443,7 +444,7 @@ function renderStaff() {
   var html = d.staff.map(function (s) {
     return '<div class="card"><div class="staff-row"><div><div class="t-name" style="margin:0">' + esc(s.name) + (s.active ? '' : '<span class="tag">inactive</span>') + '</div>' +
       '<div class="muted">' + esc(s.email) + (s.phone ? ' · ' + esc(s.phone) : '') + '</div></div>' +
-      '<button class="pill" data-edit="' + esc(s.id) + '">Edit</button></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="pill" data-viewas="' + esc(s.id) + '">View as</button><button class="pill" data-edit="' + esc(s.id) + '">Edit</button></div></div>' +
       '<div id="edit-' + esc(s.id) + '"></div></div>';
   }).join('');
   html = '<div class="card"><b>Staff page</b><div class="muted" style="margin:4px 0 10px">Text this link to your staff. They sign in with Google using the Gmail address you entered for them, and only see their own tours and availability.</div>' +
@@ -456,6 +457,9 @@ function renderStaff() {
     else $('pageUrl').select();
   };
   wireStaffForm('new', null);
+  Array.prototype.forEach.call(el.querySelectorAll('[data-viewas]'), function (b) {
+    b.onclick = function () { viewAs(b.getAttribute('data-viewas'), b); };
+  });
   Array.prototype.forEach.call(el.querySelectorAll('[data-edit]'), function (b) {
     b.onclick = function () {
       var id = b.getAttribute('data-edit'), s = staffById(id), box = $('edit-' + id);
@@ -487,6 +491,21 @@ function wireStaffForm(id, s) {
 }
 
 // ---- staff: my tours ----
+// ---- admin: see an employee's own page (read only) ----
+function viewAs(id, btn) {
+  var s = staffById(id);
+  busy(btn, true);
+  call('staffAdminViewAs', [S.pin, id], function (d) {
+    S.adminTab = S.tab; S.mode = 'viewas'; S.tab = null; S.sel = {}; S.data = d; msg('');
+    $('title').textContent = 'Hi ' + d.me.name.split(' ')[0] + '!'; $('sub').textContent = 'Enchanted Hills Estate';
+    $('viewas').innerHTML = '<span>You’re seeing <b>' + esc(s.name) + '</b>’s page, exactly as they see it. Read only.</span><button class="pill" id="viewasBack">Back to admin</button>';
+    show('viewas', true);
+    $('viewasBack').onclick = function () { S.mode = 'admin'; S.tab = S.adminTab || 'staff'; S.sel = {}; show('viewas', false); loadAdmin(); };
+    setTabs([['mytours', 'My tours'], ['avail', 'My availability']]);
+    window.scrollTo(0, 0);
+  }, function (e) { busy(btn, false); msg(e, 'err'); });
+}
+
 function renderMyTours() {
   var d = S.data, el = $('v-mytours');
   if (!d.tours.length) { el.innerHTML = '<div class="card muted">No tours assigned to you right now. When Peter assigns one, you\'ll get an email and it shows up here and on your Google Calendar.</div>'; return; }
