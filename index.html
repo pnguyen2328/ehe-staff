@@ -71,6 +71,14 @@
     <button class="pill hide" id="signout">Sign out</button>
   </header>
 
+  <div id="signin" class="center hide">
+    <p style="font-size:16px;margin-bottom:18px">Sign in with the Gmail address you gave Peter.</p>
+    <div id="gBtn" style="display:inline-block;min-height:44px"></div>
+    <div><button class="btn hide" id="demoSignIn">Demo sign-in (preview only)</button></div>
+    <div class="err" id="signinErr"></div>
+    <p style="margin-top:40px"><a href="#admin" id="toAdmin" class="muted">Admin</a></p>
+  </div>
+
   <div id="lock" class="center hide">
     <p class="muted">Admin passcode</p>
     <div class="row" style="max-width:280px;margin:0 auto">
@@ -97,6 +105,8 @@
 var MOCK = /*__MOCK__*/null;
 // Hosted build: the Apps Script /exec URL, called as a JSON API with no Google cookies.
 var API = "https://script.google.com/macros/s/AKfycbz_Bi7D4CvhYQ4txKe8SI2l5JkmjEZR-NknS3qPzuaY8y2Tl0yB1eYj4ZHSvHbe497n/exec";
+// Google sign-in (OAuth web client ID). Set in the hosted build.
+var GOOGLE_CLIENT_ID = null;
 
 function apiCall(fn, args, ok, fail) {
   var x = new XMLHttpRequest();
@@ -149,16 +159,36 @@ function msg(text, kind) {
 }
 
 function boot() {
-  // #admin opens the admin view even on a phone that has an employee link saved.
-  if (/^#admin/.test(location.hash)) { lsSet('eheStaffKey', null); history.replaceState(null, '', location.pathname + location.search); }
-  var m = location.hash.match(/[#&]k=([A-Za-z0-9-]+)/);
-  if (m) { lsSet('eheStaffKey', m[1]); history.replaceState(null, '', location.pathname + location.search); }
-  var key = (m && m[1]) || lsGet('eheStaffKey');
-  if (key) { S.mode = 'staff'; S.key = key; loadMe(); return; }
-  S.mode = 'admin';
+  // #admin opens the passcode screen (also on a phone where an employee is signed in).
+  var wantAdmin = /^#admin/.test(location.hash);
   var pin = lsGet('eheStaffPin');
-  if (pin) { S.pin = pin; loadAdmin(); } else lockScreen();
+  if (wantAdmin || pin) { S.mode = 'admin'; if (pin && !wantAdmin) { S.pin = pin; loadAdmin(); } else lockScreen(); return; }
+  var session = lsGet('eheStaffSession');
+  S.mode = 'staff';
+  if (session) { S.key = session; loadMe(); } else signInScreen();
 }
+
+function signInScreen(err) {
+  show('loading', false); show('app', false); show('lock', false); show('fatal', false); show('signout', false); show('signin', true);
+  $('signinErr').textContent = err || '';
+  if (MOCK) { show('demoSignIn', true); return; }
+  if (!GOOGLE_CLIENT_ID) { $('signinErr').textContent = 'Google sign-in is not set up yet.'; return; }
+  (function wait(n) {
+    if (window.google && google.accounts && google.accounts.id) {
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: function (r) { signIn(r.credential); }, auto_select: true });
+      google.accounts.id.renderButton($('gBtn'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
+    } else if (n < 100) setTimeout(function () { wait(n + 1); }, 100);
+    else $('signinErr').textContent = 'Could not load Google sign-in. Check your connection and reload.';
+  })(0);
+}
+function signIn(credential) {
+  $('signinErr').textContent = 'Signing in…';
+  call('staffSignIn', [credential], function (d) {
+    lsSet('eheStaffSession', d.session); S.key = d.session; show('signin', false); gotMe(d);
+  }, function (e) { $('signinErr').textContent = e; });
+}
+$('demoSignIn').onclick = function () { signIn('demo'); };
+$('toAdmin').onclick = function () { S.mode = 'admin'; show('signin', false); lockScreen(); return false; };
 
 function lockScreen(err) {
   show('loading', false); show('app', false); show('lock', true); show('signout', false);
@@ -167,7 +197,11 @@ function lockScreen(err) {
 }
 $('pinGo').onclick = function () { S.pin = $('pin').value.trim(); $('pinErr').textContent = ''; loadAdmin(true); };
 $('pin').onkeydown = function (e) { if (e.key === 'Enter') $('pinGo').onclick(); };
-$('signout').onclick = function () { lsSet('eheStaffPin', null); lsSet('eheStaffKey', null); location.reload(); };
+$('signout').onclick = function () {
+  lsSet('eheStaffPin', null); lsSet('eheStaffSession', null);
+  if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+  location.hash = ''; location.reload();
+};
 
 function loadAdmin(fromLock) {
   if (!fromLock) show('loading', true);
@@ -180,12 +214,16 @@ function loadAdmin(fromLock) {
 }
 
 function loadMe() {
-  call('staffMe', [S.key], function (d) {
+  call('staffMe', [S.key], gotMe, function (e) {
+    if (/^SIGNED_OUT/.test(e)) { lsSet('eheStaffSession', null); signInScreen(); return; }
+    show('loading', false); show('fatal', true); show('signout', true); $('fatal').textContent = e;
+  });
+}
+function gotMe(d) {
     S.data = d; show('loading', false); show('app', true); show('signout', true);
     $('title').textContent = 'Hi ' + d.me.name.split(' ')[0] + '!'; $('sub').textContent = 'Enchanted Hills Estate';
     S.availFor = 'me';
     setTabs([['mytours', 'My tours'], ['avail', 'My availability']]);
-  }, function (e) { show('loading', false); show('fatal', true); show('signout', true); $('fatal').textContent = e; });
 }
 
 function setTabs(list) {
@@ -363,7 +401,7 @@ function renderAvail() {
     call(fn, args, function (nd) {
       if (isAdmin) S.data = nd; else S.data = nd;
       S.sel = {}; msg(done); renderAvail();
-    }, function (e) { busy(btn, false); msg(e, 'err'); });
+    }, function (e) { busy(btn, false); if (/^SIGNED_OUT/.test(e)) { lsSet('eheStaffSession', null); signInScreen(); } else msg(e, 'err'); });
   }
   $('aSave').onclick = function () {
     var req = { staffId: who, dates: dates(), note: $('aNote').value };
@@ -397,38 +435,34 @@ function renderStaff() {
     return '<div class="card"><div class="staff-row"><div><div class="t-name" style="margin:0">' + esc(s.name) + (s.active ? '' : '<span class="tag">inactive</span>') + '</div>' +
       '<div class="muted">' + esc(s.email) + (s.phone ? ' · ' + esc(s.phone) : '') + '</div></div>' +
       '<button class="pill" data-edit="' + esc(s.id) + '">Edit</button></div>' +
-      (s.active ? '<div class="row" style="margin-top:10px"><button class="btn ghost" data-copy="' + esc(s.id) + '" style="flex:1">Copy their personal link</button></div>' : '') +
       '<div id="edit-' + esc(s.id) + '"></div></div>';
   }).join('');
-  html += '<div class="card"><b>Add an employee</b>' + staffForm('new', {}) + '</div>' +
-    '<p class="muted">Each person gets a personal link to see their tours and fill in their availability. Send it to them by text. ' +
-    'It only shows their own schedule.</p>';
+  html = '<div class="card"><b>Staff page</b><div class="muted" style="margin:4px 0 10px">Text this link to your staff. They sign in with Google using the Gmail address you entered for them, and only see their own tours and availability.</div>' +
+    '<div class="row"><input readonly value="' + esc(d.pageUrl) + '" id="pageUrl"><button class="btn ghost" id="copyUrl">Copy</button></div></div>' + html;
+  html += '<div class="card"><b>Add an employee</b>' + staffForm('new', {}) + '</div>';
   el.innerHTML = html;
+  $('copyUrl').onclick = function () {
+    var done = function () { msg('Link copied.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(d.pageUrl).then(done, function () { $('pageUrl').select(); });
+    else $('pageUrl').select();
+  };
   wireStaffForm('new', null);
   Array.prototype.forEach.call(el.querySelectorAll('[data-edit]'), function (b) {
     b.onclick = function () {
       var id = b.getAttribute('data-edit'), s = staffById(id), box = $('edit-' + id);
       if (box.innerHTML) { box.innerHTML = ''; return; }
-      box.innerHTML = staffForm(id, s) + '<div class="row" style="margin-top:8px"><button class="btn ghost" id="nl-' + id + '" style="flex:1">Make a new link (old one stops working)</button></div>';
+      box.innerHTML = staffForm(id, s) + '<div class="row" style="margin-top:8px"><button class="btn ghost" id="nl-' + id + '" style="flex:1">Sign them out everywhere</button></div>';
       wireStaffForm(id, s);
       $('nl-' + id).onclick = function () {
-        if (!confirm('Make a new personal link for ' + s.name + '? Their current link will stop working.')) return;
-        call('staffAdminNewLink', [S.pin, id], function (nd) { S.data = nd; msg('New link made. Copy it and send it to ' + s.name + '.'); renderStaff(); }, function (e) { msg(e, 'err'); });
+        if (!confirm('Sign ' + s.name + ' out on every device? They can sign back in with Google.')) return;
+        call('staffAdminSignOutEverywhere', [S.pin, id], function (nd) { S.data = nd; msg(s.name + ' was signed out everywhere.'); renderStaff(); }, function (e) { msg(e, 'err'); });
       };
-    };
-  });
-  Array.prototype.forEach.call(el.querySelectorAll('[data-copy]'), function (b) {
-    b.onclick = function () {
-      var s = staffById(b.getAttribute('data-copy')), link = d.linkBase + '#k=' + s.key;
-      var done = function () { msg('Link copied. Text it to ' + s.name + '.'); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { prompt('Copy this link:', link); });
-      else prompt('Copy this link:', link);
     };
   });
 }
 function staffForm(id, s) {
   return '<label>Name</label><input id="sn-' + id + '" value="' + esc(s.name || '') + '" autocomplete="off" autocorrect="off" spellcheck="false">' +
-    '<label>Email (their personal one, for calendar invites and reminders)</label><input id="se-' + id + '" type="email" value="' + esc(s.email || '') + '" autocomplete="off">' +
+    '<label>Gmail address (they sign in with it, and get calendar invites and reminders there)</label><input id="se-' + id + '" type="email" value="' + esc(s.email || '') + '" autocomplete="off">' +
     '<label>Phone (optional)</label><input id="sp-' + id + '" type="tel" value="' + esc(s.phone || '') + '" autocomplete="off">' +
     (s.id ? '<label><input type="checkbox" id="sa-' + id + '" style="width:auto"' + (s.active ? ' checked' : '') + '> Active</label>' : '') +
     '<button class="btn" id="ss-' + id + '" style="margin-top:12px;width:100%">' + (s.id ? 'Save changes' : 'Add employee') + '</button>';
@@ -438,7 +472,7 @@ function wireStaffForm(id, s) {
     var b = this, req = { id: s ? s.id : '', name: $('sn-' + id).value, email: $('se-' + id).value, phone: $('sp-' + id).value };
     if (s) req.active = $('sa-' + id).checked;
     busy(b, true);
-    call('staffAdminSaveStaff', [S.pin, req], function (nd) { S.data = nd; msg(s ? 'Saved.' : req.name + ' was added. Copy their personal link and text it to them.'); renderStaff(); },
+    call('staffAdminSaveStaff', [S.pin, req], function (nd) { S.data = nd; msg(s ? 'Saved.' : req.name + ' was added. Text them the staff page link.'); renderStaff(); },
       function (e) { busy(b, false); msg(e, 'err'); });
   };
 }
@@ -462,5 +496,6 @@ function renderMyTours() {
 if (MOCK && MOCK.boot) MOCK.boot();
 boot();
 </script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>
