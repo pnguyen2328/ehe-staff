@@ -64,7 +64,16 @@
   .hide{display:none!important}
   .center{text-align:center;margin-top:60px}
   .staff-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-  .tag{font-size:11px;border-radius:999px;padding:2px 8px;background:var(--redbg);color:var(--red);margin-left:6px}
+  .tag{font-size:11px;border-radius:999px;padding:2px 8px;white-space:nowrap;display:inline-block;background:var(--redbg);color:var(--red);margin-left:6px}
+  .tag.sub{background:var(--amberbg);color:#8a6418}
+  .tag.app{background:var(--greenbg);color:var(--green)}
+  .tag.paid{background:#ece8e2;color:var(--muted)}
+  .hrs{font-size:16px;font-weight:600;white-space:nowrap}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .tot{display:flex;gap:8px;margin:0 0 6px}
+  .tot div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .tot b{display:block;font-size:20px}
+  .tot span{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -102,6 +111,7 @@
     <section id="v-avail" class="hide"></section>
     <section id="v-staff" class="hide"></section>
     <section id="v-mytours" class="hide"></section>
+    <section id="v-hours" class="hide"></section>
   </div>
 </div>
 
@@ -213,7 +223,7 @@ function loadAdmin(fromLock) {
     lsSet('eheStaffPin', S.pin);
     S.data = d; show('lock', false); show('loading', false); show('app', true); show('signout', true);
     $('title').textContent = 'EHE Staff'; $('sub').textContent = 'Tours, availability and staff';
-    setTabs([['tours', 'Tours'], ['avail', 'Availability'], ['staff', 'Staff']]);
+    setTabs([['tours', 'Tours'], ['avail', 'Availability'], ['hours', 'Hours'], ['staff', 'Staff']]);
   }, function (e) { lsSet('eheStaffPin', null); lockScreen(e); });
 }
 
@@ -227,7 +237,7 @@ function gotMe(d) {
     S.data = d; show('loading', false); show('app', true); show('signout', true);
     $('title').textContent = 'Hi ' + d.me.name.split(' ')[0] + '!'; $('sub').textContent = 'Enchanted Hills Estate';
     S.availFor = 'me';
-    setTabs([['mytours', 'My tours'], ['avail', 'My availability']]);
+    setTabs([['mytours', 'My tours'], ['avail', 'My availability'], ['hours', 'My hours']]);
 }
 
 function setTabs(list) {
@@ -238,7 +248,7 @@ function setTabs(list) {
 function openTab(t) {
   S.tab = t;
   Array.prototype.forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); });
-  ['tours', 'avail', 'staff', 'mytours'].forEach(function (x) { show('v-' + x, x === t); });
+  ['tours', 'avail', 'staff', 'mytours', 'hours'].forEach(function (x) { show('v-' + x, x === t); });
   render();
 }
 function render() {
@@ -246,6 +256,7 @@ function render() {
   if (S.tab === 'avail') renderAvail();
   if (S.tab === 'staff') renderStaff();
   if (S.tab === 'mytours') renderMyTours();
+  if (S.tab === 'hours') renderHours();
 }
 function busy(el, on) { if (el) el.disabled = on; }
 
@@ -501,7 +512,7 @@ function viewAs(id, btn) {
     $('viewas').innerHTML = '<span>You’re seeing <b>' + esc(s.name) + '</b>’s page, exactly as they see it. Read only.</span><button class="pill" id="viewasBack">Back to admin</button>';
     show('viewas', true);
     $('viewasBack').onclick = function () { S.mode = 'admin'; S.tab = S.adminTab || 'staff'; S.sel = {}; show('viewas', false); loadAdmin(); };
-    setTabs([['mytours', 'My tours'], ['avail', 'My availability']]);
+    setTabs([['mytours', 'My tours'], ['avail', 'My availability'], ['hours', 'My hours']]);
     window.scrollTo(0, 0);
   }, function (e) { busy(btn, false); msg(e, 'err'); });
 }
@@ -519,6 +530,177 @@ function renderMyTours() {
   });
   html += '<p class="muted">Please arrive 15 to 30 minutes before your first tour. To contact a couple or fill in tour notes, use the <a href="' + esc(d.guideAppUrl) + '">tour app</a>.</p>';
   el.innerHTML = html;
+}
+
+// ---- hours (staff: their own; admin: everyone) ----
+function fh(n) { n = Math.round((+n || 0) * 100) / 100; return n + (n === 1 ? ' hr' : ' hrs'); }
+function sumH(list) { return list.reduce(function (t, x) { return t + (+x.hours || 0); }, 0); }
+function shiftLine(x) {
+  if (x.status === 'Not worked') return 'Didn’t work';
+  return hm(x.start) + ' to ' + hm(x.end) + (x.breakMin ? ' · ' + x.breakMin + ' min break' : '');
+}
+var STATUS_TAG = { Submitted: ['sub', 'Waiting for Peter'], Approved: ['app', 'Approved'], Paid: ['paid', 'Paid'], 'Not worked': ['paid', 'Didn’t work'] };
+function statusTag(x) {
+  var t = STATUS_TAG[x.status] || ['sub', x.status];
+  var label = S.mode === 'admin' && x.status === 'Submitted' ? 'Needs approval' : t[1];
+  if (x.status === 'Paid' && x.paidAt) { var p = x.paidAt.split('-'); label += ' ' + (+p[1]) + '/' + (+p[2]); }
+  return '<span class="tag ' + t[0] + '">' + esc(label) + '</span>';
+}
+
+/** Start/end/break/note inputs. f: form id; x: existing shift (or {}); withDate: show a date picker. */
+function shiftForm(f, x, withDate, extra) {
+  return (withDate ? '<label>Day</label><input type="date" id="' + f + '-date" max="' + todayKey() + '" value="' + esc(x.date || '') + '">' : '') +
+    '<div class="row"><div style="flex:1"><label>Started</label><input type="time" id="' + f + '-start" value="' + esc(x.start || '') + '"></div>' +
+    '<div style="flex:1"><label>Finished</label><input type="time" id="' + f + '-end" value="' + esc(x.end || '') + '"></div></div>' +
+    '<div class="row"><div style="flex:1"><label>Break (minutes)</label><input type="number" inputmode="numeric" min="0" step="5" id="' + f + '-break" value="' + (x.breakMin || '') + '" placeholder="0"></div>' +
+    '<div style="flex:2"><label>Note (optional)</label><input id="' + f + '-note" maxlength="200" value="' + esc(x.note || '') + '" placeholder="e.g. stayed to lock up"></div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" id="' + f + '-save" style="flex:1">Save</button>' + (extra || '') + '</div>';
+}
+function readShiftForm(f, date) {
+  return { date: date || $(f + '-date').value, start: $(f + '-start').value, end: $(f + '-end').value,
+    breakMin: $(f + '-break').value, note: $(f + '-note').value };
+}
+function hoursCall(req, btn, done, kind) {
+  var isAdmin = S.mode === 'admin';
+  var fn = kind === 'delete' ? (isAdmin ? 'staffAdminDeleteShift' : 'staffDeleteMyShift') : (isAdmin ? 'staffAdminSaveShift' : 'staffSaveMyShift');
+  var arg = kind === 'delete' && !isAdmin ? req.id : req;
+  busy(btn, true);
+  call(fn, [isAdmin ? S.pin : S.key, arg], function (nd) { S.data = nd; S.hoursOpen = ''; msg(done); renderHours(); },
+    function (e) { busy(btn, false); if (/^SIGNED_OUT/.test(e)) { lsSet('eheStaffSession', null); signInScreen(); } else msg(e, 'err'); });
+}
+function setShiftStatus(ids, status, btn, done) {
+  busy(btn, true);
+  call('staffAdminSetShiftStatus', [S.pin, { ids: ids, status: status }], function (nd) { S.data = nd; msg(done); renderHours(); },
+    function (e) { busy(btn, false); msg(e, 'err'); });
+}
+
+function renderHours() {
+  var el = $('v-hours'), isAdmin = S.mode === 'admin', ro = S.mode === 'viewas';
+  var H = S.data.hours || { shifts: [], needs: [] };
+  var who = isAdmin ? (S.hoursFor || '') : 'me';
+  var html = '';
+  if (isAdmin) {
+    var people = S.data.staff.filter(function (s) { return s.active || H.shifts.some(function (x) { return x.staffId === s.id && x.status !== 'Paid'; }); });
+    if (who && !people.some(function (s) { return s.id === who; })) who = S.hoursFor = '';
+    html += '<div class="who" id="hoursFor" style="margin:0 0 12px"><button class="pill' + (who === '' ? ' on' : '') + '" data-id="">Everyone</button>' +
+      people.map(function (s) { return '<button class="pill' + (s.id === who ? ' on' : '') + '" data-id="' + esc(s.id) + '">' + esc(s.name) + '</button>'; }).join('') + '</div>';
+  }
+  var mineAll = H.shifts.filter(function (x) { return !isAdmin || x.staffId === who; });
+  var needs = H.needs.filter(function (n) { return !isAdmin || n.staffId === who; });
+
+  if (isAdmin && who === '') { // overview: one card per person
+    var rows = people.map(function (s) {
+      var sh = H.shifts.filter(function (x) { return x.staffId === s.id; });
+      var sub = sh.filter(function (x) { return x.status === 'Submitted'; }), app = sh.filter(function (x) { return x.status === 'Approved'; });
+      var miss = H.needs.filter(function (n) { return n.staffId === s.id; }).length;
+      return '<button class="card" data-go="' + esc(s.id) + '" style="display:block;width:100%;text-align:left;cursor:pointer;font-family:inherit;color:inherit">' +
+        '<div class="t-name" style="margin:0 0 4px">' + esc(s.name) + '</div><div class="muted">' +
+        [sub.length ? '<span class="tag sub" style="margin:0">' + sub.length + ' to approve · ' + fh(sumH(sub)) + '</span>' : '',
+         app.length ? '<span class="tag app" style="margin:0">Owed ' + fh(sumH(app)) + '</span>' : '',
+         miss ? '<span class="tag" style="margin:0">' + miss + (miss === 1 ? ' tour day' : ' tour days') + ' without hours</span>' : ''].filter(Boolean).join(' ') +
+        (sub.length || app.length || miss ? '' : 'All caught up') + '</div></button>';
+    }).join('');
+    el.innerHTML = html + (rows || '<div class="card muted">Add your staff on the Staff tab first.</div>') +
+      '<p class="muted">Tap a person to approve their hours, mark them paid, or add hours they texted you.</p>';
+    wireHoursFor(el);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { S.hoursFor = b.getAttribute('data-go'); S.hoursOpen = ''; renderHours(); }; });
+    return;
+  }
+
+  var person = isAdmin ? staffById(who) : null, first = person ? person.name.split(' ')[0] : '';
+  var sub = mineAll.filter(function (x) { return x.status === 'Submitted'; }), app = mineAll.filter(function (x) { return x.status === 'Approved'; });
+  html += '<div class="tot"><div><b>' + fh(sumH(sub)) + '</b><span>' + (isAdmin ? 'to approve' : 'waiting for Peter') + '</span></div>' +
+    '<div><b>' + fh(sumH(app)) + '</b><span>approved, not paid yet</span></div></div>';
+  if (isAdmin && (sub.length || app.length)) {
+    html += '<div class="acts" style="margin:0 0 8px">' +
+      (sub.length ? '<button class="btn" id="hApproveAll">Approve ' + (sub.length === 1 ? 'it' : 'all ' + sub.length) + '</button>' : '') +
+      (app.length ? '<button class="btn ghost" id="hPaidAll">Mark ' + fh(sumH(app)) + ' paid</button>' : '') + '</div>';
+  }
+
+  if (needs.length) {
+    html += '<div class="day-h">' + (isAdmin ? 'Tour days with no hours from ' + esc(first) : 'Add your hours') + '</div>';
+    needs.forEach(function (n, i) {
+      var f = 'need' + i;
+      html += '<div class="card"><div class="t-name" style="margin:0">' + esc(dayTitle(n.date)) + '</div>' +
+        n.tours.map(function (t) { return '<div class="t-time">Tour ' + esc(tourTime(t)) + ' · ' + esc(t.couple) + '</div>'; }).join('') +
+        (ro ? '' : shiftForm(f, {}, false, '<button class="btn ghost" id="' + f + '-off">Didn’t work</button>')) + '</div>';
+    });
+    if (!isAdmin) html += '<p class="muted" style="margin-top:-2px">Enter when you actually got here and left, not the tour times.</p>';
+  }
+
+  if (!ro) {
+    html += '<div class="acts" style="margin:14px 0 4px"><button class="pill" id="hAdd">' + (S.hoursOpen === 'add' ? 'Close' : '+ ' + (isAdmin ? 'Add a shift for ' + esc(first) : 'Add another day you worked')) + '</button></div>';
+    if (S.hoursOpen === 'add') html += '<div class="card">' + shiftForm('add', {}, true) + '</div>';
+  }
+
+  html += '<div class="day-h">' + (isAdmin ? esc(first) + '’s shifts' : 'Your shifts') + '</div>';
+  if (!mineAll.length) html += '<div class="card muted">' + (isAdmin ? 'No hours yet.' : 'Nothing entered yet. Your hours show up here after you save them.') + '</div>';
+  var lastDay = '';
+  mineAll.forEach(function (x) {
+    if (x.date !== lastDay) { html += '<div class="muted" style="margin:12px 2px 6px;font-weight:600">' + esc(dayTitle(x.date)) + '</div>'; lastDay = x.date; }
+    var editable = !ro && (isAdmin || x.status === 'Submitted' || x.status === 'Not worked');
+    var acts = [];
+    if (!ro && isAdmin) {
+      if (x.status === 'Submitted') acts.push('<button class="btn" data-st="Approved" data-id="' + x.id + '">Approve</button>');
+      if (x.status === 'Approved') acts.push('<button class="btn ghost" data-st="Paid" data-id="' + x.id + '">Mark paid</button>', '<button class="pill" data-st="Submitted" data-id="' + x.id + '">Unlock</button>');
+      if (x.status === 'Paid') acts.push('<button class="pill" data-st="Approved" data-id="' + x.id + '">Not paid yet</button>');
+    }
+    if (editable && x.status !== 'Not worked' && x.status !== 'Paid') acts.push('<button class="pill" data-edit="' + x.id + '">Edit</button>');
+    if (editable && x.status !== 'Paid') acts.push('<button class="pill" data-del="' + x.id + '">Remove</button>');
+    html += '<div class="card"><div class="staff-row"><div><div>' + esc(shiftLine(x)) + statusTag(x) + '</div>' +
+      (x.note ? '<div class="muted">' + esc(x.note) + '</div>' : '') + '</div>' +
+      (x.status === 'Not worked' ? '' : '<div class="hrs">' + fh(x.hours) + '</div>') + '</div>' +
+      (acts.length ? '<div class="acts">' + acts.join('') + '</div>' : '') +
+      (S.hoursOpen === x.id ? '<div style="margin-top:6px">' + shiftForm('e' + x.id, x, true, '<button class="btn ghost" id="e' + x.id + '-cancel">Cancel</button>') + '</div>' : '') + '</div>';
+  });
+  if (!isAdmin && !ro) html += '<p class="muted">You can change or remove a shift until Peter approves it. After that, text him if something needs fixing.</p>';
+  el.innerHTML = html;
+
+  if (isAdmin) wireHoursFor(el);
+  if (ro) return;
+  var base = isAdmin ? { staffId: who } : {};
+  function req(extra) { var r = {}; Object.keys(base).forEach(function (k) { r[k] = base[k]; }); Object.keys(extra).forEach(function (k) { r[k] = extra[k]; }); return r; }
+  needs.forEach(function (n, i) {
+    var f = 'need' + i;
+    $(f + '-save').onclick = function () { hoursCall(req(readShiftForm(f, n.date)), this, 'Saved ' + dayTitle(n.date) + '.'); };
+    $(f + '-off').onclick = function () {
+      if (!confirm((isAdmin ? first + ' didn’t' : 'You didn’t') + ' work on ' + dayTitle(n.date) + '? This just clears it from the list.')) return;
+      hoursCall(req({ date: n.date, notWorked: true }), this, 'Got it.');
+    };
+  });
+  $('hAdd').onclick = function () { S.hoursOpen = S.hoursOpen === 'add' ? '' : 'add'; renderHours(); };
+  if (S.hoursOpen === 'add') $('add-save').onclick = function () { var r = readShiftForm('add'); if (!r.date) { msg('Pick the day.', 'err'); return; } hoursCall(req(r), this, 'Saved ' + dayTitle(r.date) + '.'); };
+  if (S.hoursOpen && S.hoursOpen !== 'add' && $('e' + S.hoursOpen + '-save')) {
+    var id = S.hoursOpen;
+    $('e' + id + '-save').onclick = function () { var r = readShiftForm('e' + id); r.id = id; hoursCall(req(r), this, 'Saved.'); };
+    $('e' + id + '-cancel').onclick = function () { S.hoursOpen = ''; renderHours(); };
+  }
+  Array.prototype.forEach.call(el.querySelectorAll('[data-edit]'), function (b) {
+    b.onclick = function () { var id = b.getAttribute('data-edit'); S.hoursOpen = S.hoursOpen === id ? '' : id; renderHours(); };
+  });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-del]'), function (b) {
+    b.onclick = function () {
+      var x = mineAll.filter(function (y) { return y.id === b.getAttribute('data-del'); })[0];
+      if (!confirm('Remove ' + dayTitle(x.date) + ', ' + shiftLine(x) + '?')) return;
+      hoursCall(req({ id: x.id }), b, 'Removed.', 'delete');
+    };
+  });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-st]'), function (b) {
+    var st = b.getAttribute('data-st');
+    b.onclick = function () { setShiftStatus([b.getAttribute('data-id')], st, b, { Approved: 'Updated.', Paid: 'Marked paid.', Submitted: 'Unlocked. ' + first + ' can edit it again.' }[st]); };
+  });
+  if ($('hApproveAll')) $('hApproveAll').onclick = function () {
+    setShiftStatus(sub.map(function (x) { return x.id; }), 'Approved', this, 'Approved ' + fh(sumH(sub)) + ' for ' + first + '.');
+  };
+  if ($('hPaidAll')) $('hPaidAll').onclick = function () {
+    if (!confirm('Mark ' + fh(sumH(app)) + ' (' + app.length + (app.length === 1 ? ' shift' : ' shifts') + ') paid for ' + first + '?')) return;
+    setShiftStatus(app.map(function (x) { return x.id; }), 'Paid', this, 'Marked ' + fh(sumH(app)) + ' paid for ' + first + '.');
+  };
+}
+function wireHoursFor(el) {
+  Array.prototype.forEach.call($('hoursFor').children, function (b) {
+    b.onclick = function () { S.hoursFor = b.getAttribute('data-id'); S.hoursOpen = ''; renderHours(); };
+  });
 }
 
 if (MOCK && MOCK.boot) MOCK.boot();
