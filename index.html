@@ -623,12 +623,12 @@ function renderHours() {
       var f = 'need' + i;
       html += '<div class="card"><div class="t-name" style="margin:0">' + esc(dayTitle(n.date)) + '</div>' +
         n.tours.map(function (t) { return '<div class="t-time">Tour ' + esc(tourTime(t)) + ' · ' + esc(t.couple) + '</div>'; }).join('') +
-        (ro ? '' : shiftForm(f, {}, false, '<button class="btn ghost" id="' + f + '-off">Didn’t work</button>')) + '</div>';
+        (shiftForm(f, {}, false, '<button class="btn ghost" id="' + f + '-off">Didn’t work</button>')) + '</div>';
     });
     if (!isAdmin) html += '<p class="muted" style="margin-top:-2px">Enter when you actually got here and left, not the tour times.</p>';
   }
 
-  if (!ro) {
+  {
     html += '<div class="acts" style="margin:14px 0 4px"><button class="pill" id="hAdd">' + (S.hoursOpen === 'add' ? 'Close' : '+ ' + (isAdmin ? 'Add a shift for ' + esc(first) : 'Add another day you worked')) + '</button></div>';
     if (S.hoursOpen === 'add') html += '<div class="card">' + shiftForm('add', {}, true) + '</div>';
   }
@@ -638,7 +638,7 @@ function renderHours() {
   var lastDay = '';
   mineAll.forEach(function (x) {
     if (x.date !== lastDay) { html += '<div class="muted" style="margin:12px 2px 6px;font-weight:600">' + esc(dayTitle(x.date)) + '</div>'; lastDay = x.date; }
-    var editable = !ro && (isAdmin || x.status === 'Submitted' || x.status === 'Not worked');
+    var editable = (isAdmin || x.status === 'Submitted' || x.status === 'Not worked');
     var acts = [];
     if (!ro && isAdmin) {
       if (x.status === 'Submitted') acts.push('<button class="btn" data-st="Approved" data-id="' + x.id + '">Approve</button>');
@@ -653,11 +653,14 @@ function renderHours() {
       (acts.length ? '<div class="acts">' + acts.join('') + '</div>' : '') +
       (S.hoursOpen === x.id ? '<div style="margin-top:6px">' + shiftForm('e' + x.id, x, true, '<button class="btn ghost" id="e' + x.id + '-cancel">Cancel</button>') + '</div>' : '') + '</div>';
   });
-  if (!isAdmin && !ro) html += '<p class="muted">You can change or remove a shift until Peter approves it. After that, text him if something needs fixing.</p>';
+  if (!isAdmin) html += '<p class="muted">You can change or remove a shift until Peter approves it. After that, text him if something needs fixing.</p>';
   el.innerHTML = html;
 
   if (isAdmin) wireHoursFor(el);
-  if (ro) return;
+  if (ro) { // View as: same page they see, but nothing can be pressed
+    Array.prototype.forEach.call(el.querySelectorAll('button,input'), function (b) { b.disabled = true; });
+    return;
+  }
   var base = isAdmin ? { staffId: who } : {};
   function req(extra) { var r = {}; Object.keys(base).forEach(function (k) { r[k] = base[k]; }); Object.keys(extra).forEach(function (k) { r[k] = extra[k]; }); return r; }
   needs.forEach(function (n, i) {
